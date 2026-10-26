@@ -9,7 +9,7 @@ from the [Kaggle Diabetes Risk Prediction dataset](https://www.kaggle.com/datase
 ```bash
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-jupyter lab notebooks/
+jupyter lab diabetes_risk.ipynb
 ```
 
 The dataset is downloaded automatically by `kagglehub` on first run (public dataset, no API key needed).
