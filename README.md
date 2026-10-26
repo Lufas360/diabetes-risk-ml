@@ -16,4 +16,4 @@ The dataset is downloaded automatically by `kagglehub` on first run (public data
 
 ## Generative AI disclosure
 
-Parts of this project were developed with the assistance of Claude (Anthropic).
+Parts of this project were developed with the assistance of Claude (Anthropic). Every use is logged in [`AI_USAGE.md`](AI_USAGE.md).
