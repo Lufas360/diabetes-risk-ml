@@ -8,6 +8,10 @@ This file logs every use; the report's disclosure section should summarise it.
 | 2026-10-26 | Claude (Anthropic), via Claude Code | Repository setup and the data-loading cells (3.1) of `diabetes_risk.ipynb` | Reviewed and ran it |
 | 2026-10-26 | Claude (Anthropic), via Claude Code | Rewording our written dataset analysis (3.1) (the content and conclusions are ours), plus feedback on that analysis | Reviewed the rewording and the feedback |
 | 2026-10-26 | Claude (Anthropic), via Claude Code | Scaffolding for 3.2 and 3.3 in `diabetes_risk.ipynb`: setup helpers (stratified split, preprocessing), partitioning checks, feature analysis (distributions, correlation, Kruskal-Wallis, ROC-AUC, PCA, LDA) |
+| 2026-11-28 | Claude (Anthropic), via the Claude app | 3.4 in `diabetes_risk.ipynb`: shared helpers (scenarios A–D, confusion matrix and PL6 metrics, repeated runs), `drop` option in `make_preprocessor`, and the Minimum Distance Classifier (Euclidean and Mahalanobis) implemented by hand from the PL6 guide, with PL6-style plots; draft notes on the MDC results | Reviewed and ran it |
+| 2026-11-28 | Claude (Anthropic), via the Claude app | 3.4 in `diabetes_risk.ipynb`: Gaussian Bayes classifier (full covariances, with and without priors) implemented by hand from the PL7 guide, with PL7-style plots and the Bayes error with the top-3 KW features; per-class sensitivity in the results; draft notes on the Bayes results | Reviewed and ran it |
+| 2026-11-28 | Claude (Anthropic), via the Claude app | 3.4 in `diabetes_risk.ipynb`: kNN implemented by hand from the PL8 guide (cdist + majority vote), compared with scikit-learn, choice of k per scenario with PL8-style plots; draft notes on the kNN results | Reviewed and ran it |
+
 ## Notes
 
 - The written discussion and conclusions in the notebooks and report are our own unless stated otherwise above.

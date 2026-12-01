@@ -7,3 +7,4 @@ matplotlib
 seaborn
 ipykernel
 nbconvert
+plotly
