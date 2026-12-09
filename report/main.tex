@@ -16,10 +16,10 @@
 
 \begin{abstract}
 We predict whether a patient is at Low, Moderate or High risk of diabetes, using a synthetic dataset of 15\,000
-patients with 17 demographic, lifestyle and clinical features. We compare seven classifiers studied in the course
-(Minimum Distance, Fisher LDA, Bayes, kNN, Decision Trees, Random Forests and AdaBoost) on four versions of the
+patients with 17 demographic, lifestyle and clinical features. We compare eight classifiers studied in the course
+(Minimum Distance, Fisher LDA, Bayes, kNN, linear and RBF SVMs, Decision Trees, Random Forests and AdaBoost) on four versions of the
 features: all of them, the top four of a Kruskal--Wallis ranking, PCA and LDA. Every pipeline ends up at about the
-same place: on the test set they are all within 0.011 macro F1 of each other, with the best at 0.735 macro F1 and
+same place: on the test set all nine are within 0.011 macro F1 of each other, with the best at 0.735 macro F1 and
 0.91 ROC-AUC. The error analysis shows why. Most errors are between neighbouring classes, and the patients that get
 misclassified look like the class they're assigned to, so the limit is the overlap between the classes and not
 the classifiers.
@@ -133,8 +133,10 @@ Table~\ref{tab:val} shows the best scenario of each classifier.
 \toprule
 Classifier & Scenario & Macro F1 & Train macro F1 & Accuracy & ROC-AUC \\
 \midrule
+SVM linear & D & 0.749 $\pm$ 0.007 & 0.748 & 0.796 & 0.918 \\
 Bayes & D & 0.749 $\pm$ 0.008 & 0.749 & 0.793 & 0.917 \\
 Random Forest (depth 6) & D & 0.748 $\pm$ 0.008 & 0.761 & 0.794 & 0.916 \\
+SVM RBF & D & 0.748 $\pm$ 0.007 & 0.748 & 0.796 & 0.918 \\
 kNN ($k=81$) & D & 0.748 $\pm$ 0.007 & 0.754 & 0.794 & 0.915 \\
 Decision Tree (depth 2) & D & 0.746 $\pm$ 0.009 & 0.751 & 0.792 & 0.889 \\
 Fisher OvO & D & 0.744 $\pm$ 0.007 & 0.741 & 0.764 & 0.914 \\
@@ -210,7 +212,17 @@ LDA). Since the more common classes win the vote more often, it behaves like Bay
 for Low (0.90), lower for Moderate (0.61), and good accuracy (0.79).
 
 \subsection{Support Vector Machines}
-% TODO: pending (colleague), linear + RBF. Also add SVM to error_analysis.ipynb and results.ipynb and re-run.
+We tried a linear SVM and an RBF SVM, with one binary SVM per pair of classes and the same voting as Fisher OvO.
+We first solved a small two-class problem by hand with the simplified SMO of the practical guide, and we get exactly
+the same $\mathbf{w}$, $b$, margin and support vectors as scikit-learn. $C$ (and $\gamma$ for the RBF kernel) is
+chosen in two stages: a coarse grid of powers of two, then a finer grid around the best point, over 10 runs.
+
+Both kernels end up at the same place (0.749 linear, 0.748 RBF on LDA), tied with Bayes as the best on validation.
+The RBF search picks a very small $\gamma$ with a large $C$, which makes its boundaries almost straight, so it ends
+up behaving like the linear SVM. Unlike kNN and the Euclidean MDC, the SVM barely cares about the scenario (all
+within 0.003): it learns a weight for each feature, so the noise features just get small weights. Training and
+validation scores are the same, so there's no overfitting. Like Bayes with priors, it favours Low (sensitivity 0.90)
+over Moderate (0.58), since most of the patients it has to get right are Low.
 
 \subsection{Decision Trees, Random Forests and AdaBoost}
 A decision tree splits the data one feature at a time, on the threshold that most reduces the Gini impurity; we
@@ -253,15 +265,15 @@ the 20 training splits and evaluate it on the fixed test set (Table~\ref{tab:tes
 \caption{Macro F1 over the 20 runs, validation and test split.}\label{fig:valtest}
 \end{figure}
 
-On the test set all seven classifiers end up within 0.011 macro F1 of each other. Random Forest is technically the
-best (0.735), but Fisher has the same score, and the gaps between most classifiers are one or two standard
+On the test set all nine pipelines end up within 0.011 macro F1 of each other. Random Forest is technically the
+best (0.735), but Fisher has the same score and the linear SVM is right behind (0.733), and the gaps between most classifiers are one or two standard
 deviations, so there's no clear winner. The test scores are about 0.012 below validation for every classifier.
 That's expected, because we chose the hyperparameters and scenarios on the validation split, so those scores were
 slightly optimistic. The ranking stays almost the same, so we didn't overfit the validation split. The spread is
 smaller on the test set because it's the same test set in every run, and only the training data changes.
 
-The bigger difference is in the kind of mistakes they make (Table~\ref{tab:perclass}). Random Forest, kNN, the
-Decision Tree, Bayes and AdaBoost get the highest accuracy (around 0.78) by favouring Low. Fisher and the MDC don't use priors, so they
+The bigger difference is in the kind of mistakes they make (Table~\ref{tab:perclass}). Random Forest, the two SVMs,
+kNN, the Decision Tree, Bayes and AdaBoost get the highest accuracy (around 0.78) by favouring Low. Fisher and the MDC don't use priors, so they
 catch many more Moderate and High patients (Moderate sensitivity 0.76 for Fisher against 0.60 for the forest), at
 the cost of lower accuracy (0.75). For a screening tool, where missing a Moderate or High patient is worse than a false
 alarm, Fisher may actually be the better choice, and it's also much simpler and easier to explain.
@@ -278,19 +290,20 @@ alarm, Fisher may actually be the better choice, and it's also much simpler and 
 \end{figure}
 
 For the best pipeline (Fig.~\ref{fig:best}), a third of the Moderate patients are classified as Low and a third of
-the High patients as Moderate. ROC-AUC is around 0.91 for every classifier except the decision tree (0.885).
+the High patients as Moderate. ROC-AUC is around 0.91 for every classifier except the decision tree (0.885), with the SVMs slightly ahead
+(0.915).
 Moderate has the lowest AUC (0.84 for the forest).
 
 \subsection{Error Analysis}
 To see where the pipelines fail, we collected cross-validated predictions for every patient
 with the best pipeline of each classifier. The errors are almost always between neighbouring classes; Low to High or the other way around
-makes up only about 1\,\% of the errors. All seven classifiers make largely the same mistakes, and mostly on the
-same patients: 12.7\,\% of the patients are misclassified by all seven classifiers, and in 97\,\% of those cases all of
+makes up less than 2\,\% of the errors. All nine pipelines make largely the same mistakes, and mostly on the
+same patients: 12.6\,\% of the patients are misclassified by all nine pipelines, and in 96.5\,\% of those cases all of
 them predict the same wrong class. A random forest with all the features gets 94\,\% of them wrong too, so it
 isn't a problem with the LDA reduction or with features we left out.
 
 Those patients look like the class they're assigned to, not their real class. The Low patients
-that all seven classifiers call Moderate have an average blood sugar of 185, almost the same as the real Moderates (187) and far
+that all nine pipelines call Moderate have an average blood sugar of 185, almost the same as the real Moderates (187) and far
 from the other Low patients (139). The same happens with High patients called Moderate. With the features we have,
 these patients simply can't be told apart from the other class. Moderate is the worst case: only half of the
 Moderate patients are classified correctly by every classifier.
@@ -307,7 +320,7 @@ the same mistakes. What we can change is which mistakes we make, by shifting the
 priors, as in the screening trade-off above.
 
 \section{Conclusion}
-We compared seven classifiers on four feature scenarios for predicting diabetes risk. The dataset is dominated by
+We compared eight classifiers on four feature scenarios for predicting diabetes risk. The dataset is dominated by
 blood glucose (fasting blood sugar and HbA1c), almost all the separation lies on a single axis, and the LDA projection is
 the best scenario for almost every classifier. On the test set every pipeline reaches about 0.73 macro F1 and 0.91
 ROC-AUC. Random Forest and Fisher OvO are tied for the best macro F1; the forest has the higher accuracy, while
@@ -316,7 +329,7 @@ Fisher catches more Moderate and High patients and is far simpler, which makes i
 The main limit is the Moderate class, which overlaps with both of its neighbours. About one patient in eight is
 misclassified by every classifier, and they look exactly like the class they are assigned to, so better models or
 more data of the same kind won't fix it. Since the data is synthetic, it's also unclear how well these results
-would carry over to real patients. Future work would be to add the SVMs, to tune the decision thresholds for a
+would carry over to real patients. Future work would be to tune the decision thresholds for a
 chosen trade-off between missed patients and false alarms, and to test the pipelines on real data.
 
 \section*{Use of Generative AI}
