@@ -13,6 +13,7 @@ This file logs every use; the report's disclosure section should summarise it.
 | 2026-11-28 | Claude (Anthropic), via the Claude app | 3.4 in `diabetes_risk.ipynb`: kNN implemented by hand from the PL8 guide (cdist + majority vote), compared with scikit-learn, choice of k per scenario with PL8-style plots; draft notes on the kNN results | Reviewed and ran it |
 | 2026-12-07 | Claude (Anthropic), via Claude Code | 3.4.6–3.4.8 in `diabetes_risk.ipynb` and `trees.ipynb`: Decision Trees, Random Forests and AdaBoost with scikit-learn, choice of the main hyperparameter per scenario (training/validation curves), 2D decision regions, a plotted tree, feature importances and the updated leaderboard; fix in the shared `class_metrics` (a class that is never predicted now counts as F1 = 0 instead of being skipped) | To review |
 | 2026-12-08 | Claude (Anthropic), via Claude Code | 3.5 in `error_analysis.ipynb`: cross-validated predictions of the best pipelines, error types, patients that every classifier gets wrong, calibration of the Bayes posteriors and learning curve | To review |
+| 2026-12-09 | Claude (Anthropic), via Claude Code | 3.5 in `results.ipynb`: final evaluation of the best pipelines on the test split (20 runs, mean ± std and median (IQR)), validation vs test figure, confusion matrix and ROC curves of the best pipeline, tables exported to LaTeX; LNCS skeleton of the report in `report/main.tex` (section structure and page budget, no written content) | To review |
 
 ## Notes
 

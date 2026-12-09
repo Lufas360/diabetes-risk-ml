@@ -1,0 +1,89 @@
+% Diabetes Risk Prediction — report skeleton (Springer LNCS, max 10 pages single-column, references included)
+% Page budget per section in the comments; figures and tables come from ../figures (results.ipynb, diabetes_risk.ipynb)
+\documentclass[runningheads]{llncs}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\graphicspath{{../figures/}}
+
+\begin{document}
+\title{Diabetes Risk Prediction}
+\author{TODO: Author 1 \and TODO: Author 2}
+\institute{Aprendizagem Computacional / Machine Learning 2026/2027}
+\maketitle
+
+\begin{abstract}
+TODO (~120 words): task (Low / Moderate / High risk, 15\,000 synthetic patients, 17 features), pipelines compared,
+best pipeline and its test macro F1 / ROC-AUC, main finding of the error analysis (Moderate class overlaps both neighbours).
+\keywords{Diabetes risk \and Classification \and Feature selection \and Error analysis}
+\end{abstract}
+
+\section{Introduction}  % ~0.5 page
+TODO: background (WHO figures from the assignment), objective, contributions, structure of the report.
+
+\section{Dataset Description}  % ~1 page  (diabetes_risk.ipynb, 3.1)
+TODO: features (demographic, lifestyle, clinical), class balance 60/25/15\,\%, missing values
+(alcohol\_consumption not at random), key distributions per class.
+% Figure: per-class distributions of the main clinical features (fasting_blood_sugar, hba1c_level, age, bmi)
+
+\section{Data Partitioning}  % ~0.5 page  (3.2)
+TODO: stratified 60/20/20 split, fixed test set (TEST\_SEED), 20 train/validation reshuffles,
+preprocessing fitted on train only (imputation, ordinal/one-hot encoding, standardisation).
+
+\section{Feature Selection and Reduction}  % ~1.5 pages  (3.3)
+TODO: correlation, Kruskal--Wallis ranking, ROC-AUC per feature, PCA (95\,\% variance) and LDA (2 components);
+the four scenarios A--D; the curve that fixes TOP\_K = 4.
+% Figure: KW / ROC-AUC ranking (one bar chart)
+% Figure: LDA projection of the training split
+% Figure: macro F1 vs number of KW features / PCA components
+
+\section{Classification}  % ~2.5 pages  (3.4)
+TODO: one short paragraph per classifier (method, hyperparameter chosen on validation and why), with the scenario
+comparison condensed into one table: best scenario and validation macro F1 of each classifier.
+\subsection{Minimum Distance Classifier}
+\subsection{Fisher LDA}
+\subsection{Bayes Classifier}
+\subsection{k-Nearest Neighbours}
+\subsection{Support Vector Machines}  % TODO: pending (colleague), linear + RBF
+\subsection{Decision Trees, Random Forests and AdaBoost}
+% Figure: training/validation curves of one hyperparameter (model fit), e.g. Random Forest max_depth
+% Figure (optional): 2D decision regions of two classifiers
+
+\section{Performance Assessment and Error Analysis}  % ~2.5 pages  (3.5, results.ipynb + error_analysis.ipynb)
+\subsection{Test Results}
+TODO: discuss Table~\ref{tab:test}: all pipelines within ~0.01 macro F1; validation vs test gap; Moderate is the
+weakest class (F1 $\approx$ 0.6) for every classifier.
+\begin{table}
+\centering
+\caption{Test split, macro averages, mean $\pm$ std over 20 runs (best first).}\label{tab:test}
+\resizebox{\textwidth}{!}{\input{../figures/test_metrics.tex}}
+\end{table}
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{f1_validation_vs_test.pdf}
+\caption{Macro F1 over the 20 runs, validation and test split.}\label{fig:valtest}
+\end{figure}
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{best_confusion_roc.pdf}
+\caption{Best pipeline: test confusion matrix (\% of each true class, 20 runs) and one-vs-rest ROC curves.}\label{fig:best}
+\end{figure}
+\subsection{Error Analysis}
+TODO: error types (almost all errors are between neighbouring classes), patients that every classifier gets wrong
+and what they look like, calibration of the Bayes posteriors, learning curve $\rightarrow$ overlapping classes
+rather than weak models; what we changed (or would change) in preprocessing / feature selection.
+
+\section{Conclusion}  % ~0.5 page
+TODO: best pipeline, limits (synthetic data, Moderate class), future work.
+
+\section*{Use of Generative AI}  % required by the assignment (report and code)
+TODO: summary of AI\_USAGE.md: tools, which parts, how the output was reviewed.
+
+\bibliographystyle{splncs04}
+% TODO: references.bib with the WHO references of the assignment and the course material
+\begin{thebibliography}{1}
+\bibitem{who} World Health Organization: Diabetes (2024), \url{https://www.who.int/news-room/fact-sheets/detail/diabetes}
+\end{thebibliography}
+\end{document}
