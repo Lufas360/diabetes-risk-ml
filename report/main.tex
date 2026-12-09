@@ -1,5 +1,5 @@
-% Diabetes Risk Prediction — report skeleton (Springer LNCS, max 10 pages single-column, references included)
-% Page budget per section in the comments; figures and tables come from ../figures (results.ipynb, diabetes_risk.ipynb)
+% Diabetes Risk Prediction (Springer LNCS, max 10 pages single-column, references included)
+% Figures and tables come from ../figures (results.ipynb). The text reuses the discussions in the notebooks.
 \documentclass[runningheads]{llncs}
 \usepackage[T1]{fontenc}
 \usepackage{graphicx}
@@ -10,51 +10,239 @@
 
 \begin{document}
 \title{Diabetes Risk Prediction}
-\author{TODO: Author 1 \and TODO: Author 2}
+\author{Luis Henriques (2021226162) \and Luis Gonçalves}  % TODO: student number of Luis Gonçalves
 \institute{Aprendizagem Computacional / Machine Learning 2026/2027}
 \maketitle
 
 \begin{abstract}
-TODO (~120 words): task (Low / Moderate / High risk, 15\,000 synthetic patients, 17 features), pipelines compared,
-best pipeline and its test macro F1 / ROC-AUC, main finding of the error analysis (Moderate class overlaps both neighbours).
+We predict whether a patient is at Low, Moderate or High risk of diabetes, using a synthetic dataset of 15\,000
+patients with 17 demographic, lifestyle and clinical features. We compare seven classifiers studied in the course
+(Minimum Distance, Fisher LDA, Bayes, kNN, Decision Trees, Random Forests and AdaBoost) on four versions of the
+features: all of them, the top four of a Kruskal--Wallis ranking, PCA and LDA. Every pipeline ends up at about the
+same place: on the test set they are all within 0.011 macro F1 of each other, with the best at 0.735 macro F1 and
+0.91 ROC-AUC. The error analysis shows why. Most errors are between neighbouring classes, and the patients that get
+misclassified look like the class they are predicted as, so the limit is the overlap between the classes and not
+the classifiers.
 \keywords{Diabetes risk \and Classification \and Feature selection \and Error analysis}
 \end{abstract}
 
-\section{Introduction}  % ~0.5 page
-TODO: background (WHO figures from the assignment), objective, contributions, structure of the report.
+\section{Introduction}
+Diabetes is a chronic disease where the body does not produce enough insulin or cannot use it properly, which
+leads to high blood sugar and, over time, damage to the heart, eyes, nerves, blood vessels and kidneys. It affects
+around 830 million people worldwide, more than four times as many as in 1990~\cite{who,whocompact}. A simple
+tool that flags people at higher risk could help catch it earlier.
 
-\section{Dataset Description}  % ~1 page  (diabetes_risk.ipynb, 3.1)
-TODO: features (demographic, lifestyle, clinical), class balance 60/25/15\,\%, missing values
-(alcohol\_consumption not at random), key distributions per class.
-% Figure: per-class distributions of the main clinical features (fasting_blood_sugar, hba1c_level, age, bmi)
+Our goal is to build machine learning pipelines that predict a patient's risk level (Low, Moderate or High). We go
+through the steps of the assignment: we look at the data (Section~\ref{sec:data}), split it so that the final
+assessment can be trusted (Section~\ref{sec:split}), study which features matter and build four feature scenarios
+(Section~\ref{sec:features}), train and tune the classifiers of the course (Section~\ref{sec:class}), and finally
+evaluate the best pipelines on the test set and look at where they fail (Section~\ref{sec:results}).
 
-\section{Data Partitioning}  % ~0.5 page  (3.2)
-TODO: stratified 60/20/20 split, fixed test set (TEST\_SEED), 20 train/validation reshuffles,
-preprocessing fitted on train only (imputation, ordinal/one-hot encoding, standardisation).
+\section{Dataset Description}\label{sec:data}
+The dataset~\cite{kaggle} has 15\,000 synthetic patients and 17 features: demographic (age, gender, city, income
+bracket), lifestyle (physical activity, diet, smoking, alcohol, hours of sleep, stress level) and clinical (BMI,
+waist circumference, fasting blood sugar, HbA1c, systolic and diastolic blood pressure, family history of diabetes).
+Nine of them are numeric, four are ordinal categories and four are nominal.
 
-\section{Feature Selection and Reduction}  % ~1.5 pages  (3.3)
-TODO: correlation, Kruskal--Wallis ranking, ROC-AUC per feature, PCA (95\,\% variance) and LDA (2 components);
-the four scenarios A--D; the curve that fixes TOP\_K = 4.
-% Figure: KW / ROC-AUC ranking (one bar chart)
-% Figure: LDA projection of the training split
-% Figure: macro F1 vs number of KW features / PCA components
+The classes are imbalanced: 60\,\% Low (9000), 25\,\% Moderate (3750) and 15\,\% High (2250). Only three features
+have missing values: alcohol consumption (25\,\%), smoking status (3\,\%) and income bracket (3\,\%). The share of
+missing values is the same in every class, so missingness doesn't tell us anything about the risk. Since a quarter
+of the alcohol values are missing, we kept ``Missing'' as its own category instead of guessing a value; for the
+other two we use the most common category.
 
-\section{Classification}  % ~2.5 pages  (3.4)
-TODO: one short paragraph per classifier (method, hyperparameter chosen on validation and why), with the scenario
-comparison condensed into one table: best scenario and validation macro F1 of each classifier.
-\subsection{Minimum Distance Classifier}
+Before looking at any statistics we expected some features to be clearly related to diabetes risk, like BMI,
+family history and fasting blood sugar, and others like city or income to be irrelevant. Clinical measurements
+like blood pressure had to be tested. The class means already show the main pattern: fasting blood sugar goes
+from 148 (Low) to 183 (Moderate) to 227 (High), and HbA1c from 6.4 to 7.2 to 8.1, while age and BMI move much
+less. Moderate sits in the middle of everything, which turns out to be the main difficulty of the problem.
+
+\section{Data Partitioning}\label{sec:split}
+We use a stratified 60/20/20 split into training, validation and test sets, so every partition keeps the
+60/25/15\,\% ratio of the classes. The training set is used to fit the preprocessing, the feature selection and
+reduction, and the classifiers. The validation set is used to compare pipelines and choose hyperparameters. The
+test set is used only once, at the very end, to report the performance of the chosen pipelines.
+
+The test set is always the same (fixed seed). The training and validation sets are reshuffled 20 times with
+different seeds, which gives us the repeated runs we need to report mean $\pm$ std and median (IQR). Every
+preprocessing step is fitted on the training split only, so nothing leaks from validation or test: imputation,
+ordinal encoding, one-hot encoding of the nominal features and standardisation. For the nominal features we drop
+one category per feature. Otherwise the one-hot columns of each feature always sum to one, the covariance matrix
+becomes singular, and the classifiers that invert it (Mahalanobis MDC, Fisher, Bayes) break. This leaves 38
+columns.
+
+\section{Feature Selection and Reduction}\label{sec:features}
+All the analysis in this section uses the training split only. We looked at the distributions per class, the
+Spearman correlation between features (it works for skewed and ordinal features), the Kruskal--Wallis test (H0:
+the feature has the same distribution in the three classes) and the ROC-AUC of each feature used on its own as a
+one-vs-rest score. Table~\ref{tab:features} summarises the last two.
+
+\begin{table}
+\centering
+\caption{Kruskal--Wallis H and mean one-vs-rest ROC-AUC of each feature (training split). City, gender, diet
+and alcohol are nominal and are left out of both.}\label{tab:features}
+\begin{tabular}{lrc@{\qquad}lrc}
+\toprule
+Feature & H & AUC & Feature & H & AUC \\
+\midrule
+Fasting blood sugar & 4825 & 0.86 & Blood pressure (diast.) & 271 & 0.59 \\
+HbA1c & 4732 & 0.86 & Family history & 229 & 0.57 \\
+Age & 767 & 0.65 & Stress level & 87 & 0.55 \\
+BMI & 754 & 0.64 & Hours of sleep & 20 & 0.52 \\
+Waist circumference & 645 & 0.63 & Smoking status & 3.0 & 0.51 \\
+Blood pressure (syst.) & 404 & 0.61 & Income bracket & 2.9 & 0.51 \\
+Physical activity & 280 & 0.58 & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+There are three types of features in this dataset. First there are features that are just noise, either because
+they aren't relevant (city, gender, diet, alcohol) or because they barely separate the classes (smoking and income
+have a low Kruskal--Wallis score, and sleep and stress, while significant, have an AUC close to 0.5). With 9000
+training patients even a tiny difference becomes significant, so the AUC is the better measure of how useful a
+feature actually is. Then there are the weak features (age, BMI, waist circumference, blood pressure, physical
+activity, family history), with an AUC between 0.57 and 0.65. They show some separation in the plots, but with a
+lot of overlap. Finally there are the dominant features, fasting blood sugar and HbA1c, with an AUC of 0.86. Both
+measure the same underlying value (blood glucose), and the correlation matrix shows it (0.89). It also shows a high
+correlation between waist circumference and BMI. Every feature separates Moderate worse than Low or High (for
+blood sugar, 0.72 against 0.91 and 0.95), because Moderate is in the middle.
+
+For dimensionality reduction we use PCA and LDA on the full preprocessed data. PCA needs 19 components to keep
+95\,\% of the variance. PCA doesn't look at the classes, so it keeps the directions where the data varies most,
+and here a lot of that variance comes from the noise features. LDA looks for the directions that best separate the
+classes, and the first of its two components already explains 98.6\,\% of the separation. In other words the
+problem is basically one-dimensional: one risk axis, driven by blood glucose.
+
+From this we built four scenarios that every classifier is tested on, each fitted on the training split only:
+\textbf{A}, all features (38 columns); \textbf{B}, the top four features of the Kruskal--Wallis ranking, recomputed
+on each training split; \textbf{C}, PCA keeping 95\,\% of the variance; and \textbf{D}, LDA with two components.
+We chose four features for B from the curve of validation macro F1 against the number of Kruskal--Wallis features
+for the Euclidean MDC, which peaks at four (Section~\ref{sec:mdc}).
+
+\section{Classification}\label{sec:class}
+Every classifier is trained on the training split and compared on the validation split over the 20 runs. The MDC,
+Fisher LDA, Bayes and kNN are implemented by hand, following the practical guides of the course. The tree-based
+classifiers use scikit-learn~\cite{sklearn}. Our main metric is macro F1, since accuracy rewards favouring Low; we
+also compute sensitivity, specificity, precision and ROC-AUC one-vs-rest for each class. Every metric is also
+computed on the training split to check the model fit. When a classifier has a hyperparameter, every value of a
+grid is scored over the 20 runs and the one with the best mean validation macro F1 is kept, for each scenario.
+Table~\ref{tab:val} shows the best scenario of each classifier.
+
+\begin{table}
+\centering
+\caption{Best scenario of each classifier on the validation split, mean $\pm$ std over 20 runs.}\label{tab:val}
+\resizebox{\textwidth}{!}{\begin{tabular}{llcccc}
+\toprule
+Classifier & Scenario & Macro F1 & Train macro F1 & Accuracy & ROC-AUC \\
+\midrule
+Bayes & D & 0.749 $\pm$ 0.008 & 0.749 & 0.793 & 0.917 \\
+Random Forest (depth 6) & D & 0.748 $\pm$ 0.008 & 0.761 & 0.794 & 0.916 \\
+kNN ($k=81$) & D & 0.748 $\pm$ 0.007 & 0.754 & 0.794 & 0.915 \\
+Decision Tree (depth 2) & D & 0.746 $\pm$ 0.009 & 0.751 & 0.792 & 0.889 \\
+Fisher OvO & D & 0.744 $\pm$ 0.007 & 0.741 & 0.764 & 0.914 \\
+Bayes (equal priors) & D & 0.743 $\pm$ 0.006 & 0.741 & 0.762 & 0.913 \\
+AdaBoost (200 rounds) & D & 0.743 $\pm$ 0.009 & 0.747 & 0.791 & 0.908 \\
+MDC Mahalanobis & B & 0.737 $\pm$ 0.008 & 0.733 & 0.754 & 0.909 \\
+MDC Euclidean & B & 0.734 $\pm$ 0.009 & 0.731 & 0.752 & 0.908 \\
+Fisher OvR & C & 0.653 $\pm$ 0.010 & 0.656 & 0.734 & 0.871 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Minimum Distance Classifier}\label{sec:mdc}
+Each class is represented by its mean, and a patient goes to the closest one, with the Euclidean or the
+Mahalanobis distance (pooled covariance). The boundaries are hyperplanes and there are no priors. In a 2D example
+with fasting blood sugar and age, the boundaries are almost horizontal lines on blood sugar. Age barely moves them,
+which matches what we saw in Section~\ref{sec:features}: blood sugar does most of the work.
+
+In the full feature space the two distances behave differently. The Euclidean version gets worse as we add
+features, because every feature counts the same in the distance, so weak ones like sleep or stress pull samples
+around as much as blood sugar does. It peaks at four features, which is why we kept the top four for scenario B.
+Mahalanobis stays flat after four features, because the covariance matrix scales down the features that add little
+and doesn't count correlated pairs (blood sugar and HbA1c, BMI and waist) twice. For the same reason the choice of
+scenario barely matters for Mahalanobis. Training and validation scores are practically the same, so the model
+isn't overfitting; it's simply limited by having one straight boundary between each pair of classes.
+
+Moderate is the hardest class: a quarter of the Low patients end up classified as Moderate. The MDC ignores how
+common each class is and places the boundaries halfway between the means, even though Low patients are much more
+frequent. The sensitivity ends up similar for all three classes, but at the cost of many false Moderates.
+
 \subsection{Fisher LDA}
-\subsection{Bayes Classifier}
-\subsection{k-Nearest Neighbours}
-\subsection{Support Vector Machines}  % TODO: pending (colleague), linear + RBF
-\subsection{Decision Trees, Random Forests and AdaBoost}
-% Figure: training/validation curves of one hyperparameter (model fit), e.g. Random Forest max_depth
-% Figure (optional): 2D decision regions of two classifiers
+Fisher's discriminant is binary: it projects the data onto the direction that best separates two classes and puts
+the threshold halfway between the projected means. We use it with the two multiclass strategies of the course,
+one-against-one (OvO, voting) and one-against-all (OvR). For two classes Fisher is the Mahalanobis MDC, and in the
+2D example the OvO hyperplanes are within 1.5$^\circ$ of the MDC ones for Low|Moderate and Moderate|High, and
+8$^\circ$ for Low|High. The small difference is because Fisher only uses the covariance of the two classes in each
+pair, while our MDC averages all three.
 
-\section{Performance Assessment and Error Analysis}  % ~2.5 pages  (3.5, results.ipynb + error_analysis.ipynb)
+The big difference is between the two strategies. OvO works well, but OvR is much worse (0.65 against 0.74). With
+OvR each line has to separate one class from the other two, and for Moderate that's impossible: it sits in the
+middle, so ``the rest'' is on both sides of it. OvO only compares two classes at a time, so it doesn't have this
+problem. Like the Mahalanobis MDC, Fisher OvO doesn't care much about the scenario (all four are within 0.002), and
+it makes the same balanced, prior-free errors.
+
+\subsection{Bayes Classifier}
+Each class is modelled by a Gaussian with its own mean and full covariance matrix (not Naive Bayes), and the prior
+is the class frequency in the training split. We also tried equal priors to see what the priors do. Bayes is the
+first classifier where the scenario really matters. With all the features it does clearly worse than everything
+else (0.66), and it's the first time training and validation split apart (0.71 against 0.66). It estimates a full
+covariance matrix per class, and with 38 columns that's hundreds of parameters per class, while the High class only
+has about 1350 training patients, so many of those estimates are noise. Once we reduce the features it works well
+again, and with LDA it's the best classifier on validation (0.749), though still within the standard deviation of
+Fisher OvO.
+
+The priors make a visible difference. With the priors from the data, Bayes favours Low, since 60\,\% of the
+patients are Low: Low sensitivity goes up to 0.88, Moderate drops to 0.65 and accuracy goes up to 0.79. With equal
+priors it behaves like the MDC and Fisher, with balanced sensitivities (around 0.75) but more false Moderates and
+an accuracy of 0.76. Macro F1 is about the same, so it's a trade-off rather than one being better. The quadratic
+boundaries only help a little compared to the linear classifiers (0.749 against 0.744): the classes do have
+different shapes, but they overlap where it matters, and no boundary shape fixes that.
+
+\subsection{k-Nearest Neighbours}
+kNN predicts the most common class among the $k$ closest training patients (Euclidean distance). In the 2D example
+you can see how much $k$ matters: with $k=1$ the regions are full of small islands around single patients and the
+validation error is 31\,\%, while with $k=81$ they become clean bands on blood sugar and the error drops to 22\,\%.
+Our implementation and scikit-learn give practically the same error; they only disagree on patients with several
+neighbours at exactly the same distance, since age and blood sugar are whole numbers.
+
+The best $k$ is large in every scenario (21 to 81). The classes overlap a lot, so a small neighbourhood just picks
+up noise. Like the Euclidean MDC, kNN suffers with all the features or with PCA (around 0.68), because the noise
+features count as much as blood sugar in the distance. With the top four features or LDA it does well (0.748 on
+LDA). Since the more common classes win the vote more often, it behaves like Bayes with priors: high sensitivity
+for Low (0.90), lower for Moderate (0.61), and good accuracy (0.79).
+
+\subsection{Support Vector Machines}
+% TODO: pending (colleague), linear + RBF. Also add SVM to error_analysis.ipynb and results.ipynb and re-run.
+
+\subsection{Decision Trees, Random Forests and AdaBoost}
+A decision tree splits the data one feature at a time, on the threshold that most reduces the Gini impurity; we
+tune its maximum depth. The tree confirms what we saw in Section~\ref{sec:features}: the first two levels only
+split on fasting blood sugar, which takes about 80\,\% of the feature importance. The best depth is 6 in most
+scenarios, but only 2 with LDA. A tree of depth 2 is just two thresholds on the LDA axis, and it scores 0.746, as
+well as the best classifiers, which shows again that the problem is basically one-dimensional. PCA is the worst
+scenario for the tree (0.68): it mixes blood sugar with the noise features in every component, so no single axis
+holds the signal anymore. Its ROC-AUC is a bit lower than the rest, because a shallow tree only has a few leaves
+and can only give a few different probability values.
+
+A random forest averages 200 trees, each trained on a bootstrap sample and choosing every split among a random
+subset of features; we tune the depth of the trees. It's the classifier that overfits the most while still doing
+well: with all the features it reaches 0.92 on training but 0.74 on validation, and with PCA the trees grow to
+depth 20 and memorise the training set. Averaging many different trees keeps the validation score reasonable
+anyway. On LDA it ties with the best (0.748), but barely beats a single tree. Its importances are more spread out:
+blood sugar and HbA1c almost share the top spot, because when blood sugar isn't among a split's random features it
+falls back on HbA1c, which measures the same thing.
+
+AdaBoost trains decision stumps one after the other, each focusing on the patients the previous ones got wrong; we
+tune the number of rounds. In the 2D example, a single stump gives only two regions and Moderate is never
+predicted; by 10 rounds the Moderate band shows up (error 31\,\% $\rightarrow$ 24\,\%), and going to 500 rounds
+only adds a few small steps. Training and validation stay close even with 500 rounds, so it doesn't overfit. It
+ends up slightly behind the other tree methods (0.743), within the standard deviation. All three tree methods hit
+the same ceiling as the other classifiers, around 0.745 macro F1.
+
+\section{Performance Assessment and Error Analysis}\label{sec:results}
 \subsection{Test Results}
-TODO: discuss Table~\ref{tab:test}: all pipelines within ~0.01 macro F1; validation vs test gap; Moderate is the
-weakest class (F1 $\approx$ 0.6) for every classifier.
+For each classifier we take its best scenario and hyperparameters from Table~\ref{tab:val}, train it on each of
+the 20 training splits and evaluate it on the fixed test set (Table~\ref{tab:test}, Fig.~\ref{fig:valtest}).
+
 \begin{table}
 \centering
 \caption{Test split, macro averages, mean $\pm$ std over 20 runs (best first).}\label{tab:test}
@@ -65,25 +253,88 @@ weakest class (F1 $\approx$ 0.6) for every classifier.
 \includegraphics[width=\textwidth]{f1_validation_vs_test.pdf}
 \caption{Macro F1 over the 20 runs, validation and test split.}\label{fig:valtest}
 \end{figure}
+
+On the test set all seven classifiers end up within 0.011 macro F1 of each other. Random Forest is technically the
+best (0.735), but Fisher has the same score, and the gaps between most classifiers are one or two standard
+deviations, so there's no clear winner. The test scores are about 0.012 below validation for every classifier.
+That's expected, because we chose the hyperparameters and scenarios on the validation split, so those scores were
+slightly optimistic. The ranking stays almost the same, so we didn't overfit the validation split. The spread is
+smaller on the test set because it's the same test set in every run, and only the training data changes.
+
+The bigger difference is in the kind of mistakes (Table~\ref{tab:perclass}). Random Forest, kNN, the tree, Bayes
+and AdaBoost get the highest accuracy (around 0.78) by favouring Low. Fisher and the MDC don't use priors, so they
+catch many more Moderate and High patients (Moderate sensitivity 0.76 for Fisher against 0.60 for the forest), at
+the cost of accuracy (0.75). For a screening tool, where missing a Moderate or High patient is worse than a false
+alarm, Fisher may actually be the better choice, and it's also much simpler and easier to explain.
+
+\begin{table}
+\centering
+\caption{Test split, F1 and sensitivity of each class, mean over 20 runs.}\label{tab:perclass}
+\input{../figures/test_per_class.tex}
+\end{table}
 \begin{figure}
 \centering
 \includegraphics[width=\textwidth]{best_confusion_roc.pdf}
 \caption{Best pipeline: test confusion matrix (\% of each true class, 20 runs) and one-vs-rest ROC curves.}\label{fig:best}
 \end{figure}
+
+For the best pipeline (Fig.~\ref{fig:best}), a third of the Moderate patients are classified as Low and a third of
+the High patients as Moderate. ROC-AUC is around 0.91 for every classifier except the decision tree (0.885).
+Moderate has the lowest AUC (0.84 for the forest), because it's the class in the middle.
+
 \subsection{Error Analysis}
-TODO: error types (almost all errors are between neighbouring classes), patients that every classifier gets wrong
-and what they look like, calibration of the Bayes posteriors, learning curve $\rightarrow$ overlapping classes
-rather than weak models; what we changed (or would change) in preprocessing / feature selection.
+To see where the pipelines fail, we collected cross-validated predictions of the best pipeline of each classifier
+for every patient. The errors are almost always between neighbouring classes; Low to High or the other way around
+is only about 1\,\% of the errors. Every classifier makes the same kind of mistakes, and mostly on the same
+patients: 12.7\,\% of the patients are misclassified by all seven classifiers, and in 97\,\% of those cases all of
+them predict the same wrong class. A random forest with all the features gets 94\,\% of them wrong too, so it
+isn't a problem with the LDA reduction or with features we left out.
 
-\section{Conclusion}  % ~0.5 page
-TODO: best pipeline, limits (synthetic data, Moderate class), future work.
+Looking at those patients, they look like the class they're predicted as, not their real class. The Low patients
+that everyone calls Moderate have an average blood sugar of 185, almost the same as the real Moderates (187) and far
+from the other Low patients (139). The same happens with High patients called Moderate. With the features we have,
+these patients simply can't be told apart from the other class. Moderate is the worst case: only half of the
+Moderate patients are classified correctly by every classifier.
 
-\section*{Use of Generative AI}  % required by the assignment (report and code)
-TODO: summary of AI\_USAGE.md: tools, which parts, how the output was reviewed.
+Two checks point to overlapping classes rather than weak models. The Bayes posteriors match the real accuracy in
+every confidence range, and the error they predict (21.8\,\%) is close to the real one (20.9\,\%), so the model
+knows which patients are uncertain. The learning curve is flat after about 4000 patients, with training and
+validation meeting at the same value, so more data of the same kind wouldn't help either.
 
-\bibliographystyle{splncs04}
-% TODO: references.bib with the WHO references of the assignment and the course material
-\begin{thebibliography}{1}
+This also answers what we could change in the earlier phases. Going back to preprocessing and feature selection
+doesn't help: all the information is already in blood glucose, and adding the other features back (scenario A)
+only adds noise for most classifiers. Combining the classifiers wouldn't help much either, since they already make
+the same mistakes. What we can change is which mistakes we make, by shifting the boundaries, for example with equal
+priors, to catch more Moderate and High patients at the cost of more false alarms.
+
+\section{Conclusion}
+We compared seven classifiers on four feature scenarios for predicting diabetes risk. The dataset is dominated by
+blood glucose (fasting blood sugar and HbA1c), the problem is basically one-dimensional, and the LDA projection is
+the best scenario for almost every classifier. On the test set every pipeline reaches about 0.73 macro F1 and 0.91
+ROC-AUC. Random Forest and Fisher OvO are tied for the best macro F1; the forest has the higher accuracy, while
+Fisher catches more Moderate and High patients and is far simpler, which makes it our choice for a screening tool.
+
+The main limit is the Moderate class, which overlaps with both of its neighbours. About one patient in eight is
+misclassified by every classifier, and they look exactly like the class they are assigned to, so better models or
+more data of the same kind won't fix it. Since the data is synthetic, it's also unclear how well these results
+would carry over to real patients. Future work would be to add the SVMs, to tune the decision thresholds for a
+chosen trade-off between missed patients and false alarms, and to test the pipelines on real data.
+
+\section*{Use of Generative AI}
+We used Claude (Anthropic), through Claude Code and the Claude app, during this project. It helped with the
+repository setup, the helper code (data partitioning, preprocessing, metrics and repeated runs), the hand-made
+classifiers following the practical guides, the tree-based classifiers, the error analysis and the final test
+evaluation. It also reworded parts of our written analysis, drafted some of the discussions in the notebooks, and
+drafted this report from those discussions. We reviewed, ran and edited everything it produced, and the analysis
+and conclusions are ours. Every use is logged with its date in \texttt{AI\_USAGE.md} in the code repository.
+
+\begin{thebibliography}{4}
 \bibitem{who} World Health Organization: Diabetes (2024), \url{https://www.who.int/news-room/fact-sheets/detail/diabetes}
+\bibitem{whocompact} World Health Organization: WHO Global Diabetes Compact (2024),
+\url{https://www.who.int/initiatives/the-who-global-diabetes-compact}
+\bibitem{kaggle} Aggarwal, M.: Diabetes Risk Prediction (Kaggle dataset),
+\url{https://www.kaggle.com/datasets/mansiaggarwal88/diabetes-risk-prediction}
+\bibitem{sklearn} Pedregosa, F., et al.: Scikit-learn: Machine learning in Python. Journal of Machine Learning
+Research \textbf{12}, 2825--2830 (2011)
 \end{thebibliography}
 \end{document}
