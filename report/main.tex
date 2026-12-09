@@ -315,8 +315,11 @@ validation meeting at the same value, so more data of the same kind wouldn't hel
 
 This also answers what we could change in the earlier phases. Going back to preprocessing and feature selection
 doesn't help: all the information is already in blood glucose, and adding the other features back (scenario A)
-only adds noise for most classifiers. Combining the classifiers wouldn't help much either, since they already make
-the same mistakes. What we can change is which mistakes we make, by shifting the boundaries, for example with equal
+only adds noise for most classifiers. We also tried combining the classifiers, since they're good at different things. A majority vote of all nine
+pipelines gets the same macro F1 as the random forest alone (0.748), and a vote of Fisher, the forest and the linear SVM
+only reaches 0.750. At least one pipeline gets 87\,\% of the patients right, against 79\,\% for the best one, but a
+vote follows the majority, and most pipelines favour Low, so it can't pick out the cases where Fisher or the MDC
+are right. What we can change is which mistakes we make, by shifting the boundaries, for example with equal
 priors, as in the screening trade-off above.
 
 \section{Conclusion}
