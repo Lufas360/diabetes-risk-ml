@@ -1,0 +1,133 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\graphicspath{{../figures/}}
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[figure]{name=Fig.}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\pagestyle{plain}
+
+% One figure per page, so "p. N" and "Fig. N" always match.
+\newcommand{\fact}[1]{\par\textbf{Fact in the report.} #1}
+\newcommand{\shows}[1]{\par\textbf{What the figure shows.} #1}
+\newcommand{\matters}[1]{\par\textbf{Why it matters.} #1}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Diabetes Risk Prediction: supplementary figures}\\[4pt]
+Luis Henriques (2021226162) and Luis Gonçalves (2023208118)\\
+{\small Companion to the report (\texttt{main.pdf}). Every figure comes from the notebooks in the code repository
+(\texttt{diabetes\_risk.ipynb}, \texttt{supplementary\_figures.ipynb}, \texttt{svm.ipynb} via \texttt{report\_figures.ipynb}); each page is cited in the report as (see graphs\_report.pdf, p.~N, Fig.~N).}
+\end{center}
+
+\section*{1\quad Spearman correlation between the features}
+\begin{center}
+\includegraphics[width=0.78\textwidth]{spearman.png}
+\captionof{figure}{Spearman correlation of the numeric and ordinal features (training split). Nominal features (city, gender, diet, alcohol) are not included.}
+\end{center}
+
+\fact{Section 4 (p.~3): fasting blood sugar and HbA1c measure the same underlying value (correlation 0.89), and waist circumference and BMI are also strongly correlated (0.93).}
+
+\shows{Only two pairs stand out: BMI--waist (0.93) and fasting blood sugar--HbA1c (0.89). No other pair goes beyond 0.51 in absolute value; the next strongest are physical activity with BMI ($-0.51$) and waist ($-0.47$), age with systolic pressure (0.47) and stress with sleep ($-0.38$). The glucose pair is isolated from the rest: fasting blood sugar correlates at most 0.28 with any other feature. Smoking is uncorrelated with everything.}
+
+\matters{The two redundant pairs explain several results in the report. A Euclidean distance (MDC, kNN) counts each of these pairs twice, while the Mahalanobis distance corrects for it (p.~4); the random forest splits its importance between the two glucose features (p.~6). It also shows why the problem reduces to one axis: the two strongest features are, in practice, a single variable.}
+
+\clearpage
+\section*{2\quad Distribution of each feature per class}
+\begin{center}
+\includegraphics[width=\textwidth]{class_densities.png}
+\captionof{figure}{Kernel density of the nine numeric features, per risk class (training split).}
+\end{center}
+
+\fact{Section 2 (p.~2): fasting blood sugar goes from 148 (Low) to 183 (Moderate) to 227 (High), and HbA1c from 6.4 to 7.2 to 8.1, while age and BMI move much less; Moderate sits in the middle of everything. Section 4 (p.~3): every feature separates Moderate worse than Low or High.}
+
+\shows{Only fasting blood sugar and HbA1c have visibly shifted curves. Even there, the Moderate curve is narrow and sits between the other two, overlapping the right side of Low and the left side of High. Age and BMI shift a little (Low is younger and leaner), while sleep, stress and both blood pressures are almost the same in the three classes. The spikes in sleep and blood pressure come from values recorded in round steps.}
+
+\matters{The class means quoted in the report hide how much the classes overlap; the figure shows it directly. The overlap of the Moderate curve with both neighbours is the same overlap that the error analysis (p.~9) finds in the patients that every pipeline gets wrong.}
+
+\clearpage
+\section*{3\quad PCA: cumulative explained variance}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{pca_variance.pdf}
+\captionof{figure}{Cumulative variance explained by the principal components of the 38 preprocessed columns (training split, the same preprocessing as scenario C). Dashed line: 95\,\%.}
+\end{center}
+
+\fact{Section 4 (p.~3): PCA needs 18 components to keep 95\,\% of the variance; it keeps the directions where the data varies most, and much of that variance comes from the noise features.}
+
+\shows{The curve rises slowly and has no clear elbow: the first component explains only 22\,\% of the variance, ten components 84\,\%, and 95\,\% is reached at 18 of the 38 components. The variance is spread over many directions, with no small set of components that dominates.}
+
+\matters{Compare it with LDA, whose first component explains 98.6\,\% of the class separation (p.~3). The direction that separates the classes is one; the directions of largest variance are many, and most of them are not about risk. This is why 18 PCA components still carry the noise features into scenario C.}
+
+\clearpage
+\section*{4\quad The first two components of PCA and LDA}
+\begin{center}
+\includegraphics[width=\textwidth]{pca_lda_scatter.pdf}
+\captionof{figure}{Training patients projected on the first two PCA components (left) and the two LDA components (right), coloured by class (same preprocessing as Fig.~3).}
+\end{center}
+
+\fact{Section 4 (p.~3): LDA looks for the directions that best separate the classes, and the first of its two components already explains 98.6\,\% of the separation; the problem is basically one-dimensional, one risk axis driven by blood glucose.}
+
+\shows{In the PCA plane the three classes form one cloud with heavy overlap; there is only a vague drift from Low to High along the first component. In the LDA plane the classes line up along the horizontal axis: Low on the left, Moderate in a narrow band in the middle, High on the right. The vertical axis (LDA~2) does not separate anything: the three classes have the same vertical spread.}
+
+\matters{It is the visual version of ``one risk axis'': everything useful is in LDA~1, and the Moderate band is squeezed between the other two. It also shows why scenario D wins for almost every classifier (Table~2 of the report) and why a depth-2 tree on LDA, just two thresholds on that axis, already scores 0.746 (p.~6).}
+
+\clearpage
+\section*{5\quad MDC as PCA components are added}
+\begin{center}
+\includegraphics[width=\textwidth]{mdc_curves.png}
+\captionof{figure}{Validation macro F1 of the MDC (mean $\pm$ std over 20 runs; dashed: training). Left: Kruskal--Wallis features (the panel shown in the report). Right: number of PCA components.}
+\end{center}
+
+\fact{Section 5.1 (p.~4): the Euclidean MDC gets worse as weak features are added, because every feature counts the same in the distance; the Mahalanobis MDC stays flat, and the scenario barely matters for it.}
+
+\shows{The right panel (not in the report) shows the same split on PCA. After three components the Euclidean MDC stops at 0.70 and never improves, whatever the number of components; the Mahalanobis MDC stays at about 0.735. Training and validation coincide in both.}
+
+\matters{PCA is a rotation. It cannot remove the noise features from a Euclidean distance, it only mixes them into every component. The Euclidean MDC therefore scores exactly the same on PCA as on all the features (0.699 in both scenarios, Fig.~6). Only a method that looks at the classes (Kruskal--Wallis selection, LDA) or that rescales the directions (Mahalanobis) avoids the problem.}
+
+\clearpage
+\section*{6\quad Every classifier in every scenario}
+\begin{center}
+\includegraphics[width=0.72\textwidth]{scenario_heatmap.pdf}
+\captionof{figure}{Validation macro F1 (mean over 20 runs) of each classifier in each scenario, with the hyperparameters chosen for that scenario. Bold: best scenario of the row. Red outline: scenario A at least 0.015 below the best scenario of the row. Values from the results tables of \texttt{diabetes\_risk.ipynb}.}
+\end{center}
+
+\fact{Section 6.2 (p.~9): adding the other features back (scenario A) only adds noise for most classifiers. Sections 5.3--5.4 (p.~5): Bayes does much worse with all the features (0.66), and kNN suffers with all the features or with PCA (about 0.68).}
+
+\shows{Scenario A is never the best scenario. It is clearly worse for six of the twelve pipelines: Bayes ($-0.087$), Bayes with equal priors ($-0.094$), kNN ($-0.069$), the Euclidean MDC ($-0.035$), the decision tree ($-0.022$) and AdaBoost ($-0.016$). For the random forest the gap is small ($-0.007$), but in scenario A its training F1 reaches 0.916 against 0.741 on validation, the largest overfit in the table. The Mahalanobis MDC, Fisher OvO and both SVMs are within 0.003 of their best in every scenario (Fisher OvR within 0.008). LDA (D) is the best or tied for best in nine rows. PCA (C) is as bad as A for the Euclidean MDC and kNN, and the worst scenario for the trees.}
+
+\matters{It confirms the claim with all classifiers at once. It also shows when the claim holds: scenario A hurts the classifiers that give every feature the same weight (Euclidean distance, kNN) or that must estimate many parameters per class (Bayes with a full covariance), and leaves alone those that learn a weight for each feature (Mahalanobis, Fisher, SVM), as the report says for Fisher (p.~5) and the SVM (p.~6).}
+
+\clearpage
+\section*{7\quad Two-stage search of the SVM hyperparameters}
+\begin{center}
+\includegraphics[width=\textwidth]{svm_search.pdf}
+\captionof{figure}{Search of $C$ and $\gamma$ in scenario D (10 runs, 3000 training patients). (a) Linear SVM: validation macro F1 against $\log_2 C$; shaded: zone searched in stage 2. (b) RBF SVM, stage 1 grid of powers of two; the star marks the best cell. (c) RBF SVM, stage 2 grid inside that cell.}
+\end{center}
+
+\fact{Section 5.5 (p.~6): $C$ and $\gamma$ were chosen in two stages, a grid of powers of two and then a second search inside the cell of the best point; on LDA the macro F1 changes by less than 0.002 inside that cell, so the second stage confirms the choice rather than improving it. The RBF search picks a very small $\gamma$ with a large $C$, so its boundaries are almost straight.}
+
+\shows{(a) With a very small $C$ the linear SVM scores 0.25, the macro F1 of predicting Low for everyone. From about $C = 2^{-6}$ it reaches a plateau at about 0.745, and the stage-2 zone lies inside that plateau. (b) In the RBF grid the good cells form a diagonal band: what matters is the combination of $C$ and $\gamma$, and the best results are at large $C$ with small $\gamma$ (top left). (c) Inside the refined cell, the colour scale only spans 0.7444--0.7456, so every point of stage~2 is equally good.}
+
+\matters{It shows the search procedure that the report describes in one sentence, and why its result is reliable: both kernels sit on a wide plateau, so the chosen values are not a lucky point. Panel (b) also shows why the RBF SVM ends up close to the linear one: its best region is where the kernel is very wide (small $\gamma$), which makes the boundary nearly straight.}
+
+
+\clearpage
+\section*{8\quad kNN and AdaBoost: choice of the hyperparameter}
+\begin{center}
+\includegraphics[width=\textwidth]{knn_adaboost_curves.pdf}
+\captionof{figure}{Validation macro F1 (mean $\pm$ std over 20 runs; dashed: training) of kNN against $k$ and of AdaBoost against the number of rounds, in each scenario. Both axes are logarithmic.}
+\end{center}
+
+\fact{Section 5.4 (p.~5): the best $k$ is large, between 21 and 81, and kNN suffers with all the features or with PCA (about 0.68). Section 5.6 (pp.~6--7): AdaBoost does not overfit, even with 500 rounds, and ends slightly behind the other classifiers.}
+
+\shows{kNN: with $k=1$ the training F1 is 1 (each patient is its own neighbour) and the validation F1 is at its lowest. As $k$ grows, the two curves meet. The best $k$ is 25 (A), 61 (B), 21 (C) and 81 (D). The curves come in two pairs: A and C overlap at about 0.68, B and D at about 0.745. AdaBoost: one or two stumps cannot predict the three classes (0.27 to 0.47). With LDA it reaches its plateau (0.743) after about five rounds; in the other scenarios it keeps rising slowly up to 500 rounds. The training and validation curves coincide in every scenario.}
+
+\matters{The large $k$ is the class overlap at work: near the class borders a patient's closest neighbours belong to several classes, so the vote only becomes stable when it averages many of them. The two pairs of curves show the same split as Fig.~6: kNN works with the four useful features or with LDA, and fails whenever the noise features enter the distance. The AdaBoost panel is the evidence for ``no overfitting'': training and validation stay together up to 500 rounds.}
+
+\end{document}

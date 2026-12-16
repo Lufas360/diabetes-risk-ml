@@ -6,11 +6,13 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{hyperref}
+% Reference to a figure of graphs_report.pdf (one figure per page, so page = figure)
+\newcommand{\gr}[1]{(see \texttt{graphs\_\allowbreak report.pdf}, p.~#1, Fig.~#1)}
 \graphicspath{{../figures/}}
 
 \begin{document}
 \title{Diabetes Risk Prediction}
-\author{Luis Henriques (2021226162) \and Luis Gonçalves}  % TODO: student number of Luis Gonçalves
+\author{Luis Henriques (2021226162) \and Luis Gonçalves (2023208118)} 
 \institute{Aprendizagem Computacional / Machine Learning 2026/2027}
 \maketitle
 
@@ -49,7 +51,7 @@ other two we use the most common category.
 
 The class means already show the main pattern: fasting blood sugar goes
 from 148 (Low) to 183 (Moderate) to 227 (High), and HbA1c from 6.4 to 7.2 to 8.1, while age and BMI move much
-less. Moderate sits in the middle of everything, which turns out to be the main difficulty of the problem.
+less \gr{2}. Moderate sits in the middle of everything, the main difficulty of the problem.
 
 \section{Data Partitioning}\label{sec:split}
 We use a stratified 60/20/20 split into training, validation and test sets, so every partition keeps the
@@ -95,14 +97,14 @@ have a low Kruskal--Wallis score, and sleep and stress, while significant, have 
 training patients even a tiny difference is significant, so the AUC is the better measure of usefulness. Then there are the weak features (age, BMI, waist circumference, blood pressure, physical
 activity, family history), with an AUC between 0.57 and 0.65. Finally there are the dominant features, fasting blood sugar and HbA1c, with an AUC of 0.86. Both
 measure the same underlying value (blood glucose), and the correlation matrix shows it (0.89). Waist circumference and BMI
-are also strongly correlated (0.93). Every feature separates Moderate worse than Low or High (for
-blood sugar, 0.72 against 0.91 and 0.95), since it overlaps with both neighbours.
+are also strongly correlated (0.93) \gr{1}. Every feature separates Moderate worse than Low or High (for
+blood sugar, 0.72 against 0.91 and 0.95), as it overlaps both neighbours.
 
 For dimensionality reduction we use PCA and LDA on the full preprocessed data. PCA needs 18 components to keep
-95\,\% of the variance. PCA doesn't look at the classes, so it keeps the directions where the data varies most,
+95\,\% of the variance \gr{3}. PCA doesn't look at the classes, so it keeps the directions where the data varies most,
 and here a lot of that variance comes from the noise features. LDA looks for the directions that best separate the
 classes, and the first of its two components already explains 98.6\,\% of the separation. In other words the
-problem is basically one-dimensional: one risk axis, driven by blood glucose.
+problem is basically one-dimensional: one risk axis, driven by blood glucose \gr{4}.
 
 From this we built four scenarios that every classifier is tested on, each fitted on the training split of every run:
 \textbf{A}, all features (38 columns); \textbf{B}, the top four features of the Kruskal--Wallis ranking; \textbf{C}, PCA keeping 95\,\% of the variance; and \textbf{D}, LDA with two components.
@@ -122,7 +124,7 @@ show some of these curves.
 
 \begin{table}
 \centering
-\caption{Best scenario of each classifier on the validation split, mean $\pm$ std over 20 runs.}\label{tab:val}
+\caption{Best scenario of each classifier on validation, mean $\pm$ std over 20 runs.}\label{tab:val}
 \resizebox{\textwidth}{!}{\begin{tabular}{llcccc}
 \toprule
 Classifier & Scenario & Macro F1 & Train F1 & Accuracy & ROC-AUC \\
@@ -145,7 +147,7 @@ Fisher OvR & C & 0.653 $\pm$ 0.010 & 0.656 & 0.734 & 0.871 \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{feature_curves.pdf}
-\caption{Validation macro F1 (mean $\pm$ std over 20 runs) as features are added; dashed: training. Left: MDC vs the number of Kruskal--Wallis features. Right: Bayes vs the number of PCA components.}\label{fig:features}
+\caption{Validation macro F1 (mean $\pm$ std over 20 runs) as features are added; dashed: training. Left: MDC vs the number of Kruskal--Wallis features. Right: Bayes vs PCA components.}\label{fig:features}
 \end{figure}
 
 \subsection{Minimum Distance Classifier}\label{sec:mdc}
@@ -156,7 +158,7 @@ In the full feature space the two distances behave differently (Fig.~\ref{fig:fe
 version peaks at four features and then gets worse, because every feature counts the same in the distance, so weak
 ones like sleep or stress pull samples around as much as blood sugar does. Mahalanobis stays flat, because the
 covariance matrix scales down the features that add little and doesn't count correlated pairs twice, so the
-scenario barely matters for it. Training and validation are the same, so it isn't overfitting; it's limited by
+scenario barely matters for it \gr{5}. Training and validation are the same, so it isn't overfitting; it's limited by
 having one straight boundary between each pair of classes.
 
 The MDC ignores how common each class is and puts the boundaries halfway between the means, so a quarter of the Low
@@ -192,27 +194,29 @@ boundaries only help a little (0.749 against 0.744 for Fisher): the classes over
 boundary shape fixes that.
 
 \subsection{k-Nearest Neighbours}
-kNN predicts the most common class among the $k$ closest training patients (Euclidean distance). Our implementation gives
-practically the same error as scikit-learn.
+kNN predicts the most common class among the $k$ closest training patients (Euclidean distance). Our implementation matches
+scikit-learn's error.
 
-The best $k$ is large in every scenario (21 to 81). The classes overlap a lot, so a small neighbourhood just picks
+The best $k$ is large in every scenario (21 to 81) \gr{8}. The classes overlap a lot, so a small neighbourhood just picks
 up noise. Like the Euclidean MDC, kNN suffers with all the features or with PCA (around 0.68), for the same
 reason. With the top four features or LDA it does well (0.748 on
 LDA). Since the more common classes win the vote more often, it favours Low like Bayes with priors (sensitivity 0.90
 for Low, 0.61 for Moderate).
 
 \subsection{Support Vector Machines}
-We tried a linear SVM and an RBF SVM, with one binary SVM per pair of classes and the same voting as Fisher OvO.
-We first solved a small two-class problem by hand with the simplified SMO of the practical guide, and we get exactly
-the same $\mathbf{w}$, $b$, margin and support vectors as scikit-learn. We tune $C$ (and $\gamma$ for the RBF kernel)
-in two stages: a coarse grid of powers of two, then a finer grid around the best point, over 10 runs.
+We tried a linear SVM and an RBF SVM, both with a soft margin since the classes overlap, and one SVM per pair of
+classes with the same voting as Fisher OvO. On a Low vs High problem of 100 patients, our simplified SMO from the
+practical guide gives the same $\mathbf{w}$, $b$, margin and support vectors as scikit-learn. We chose $C$ and
+$\gamma$ in two stages, over 10 runs on 3000 training patients: a grid of powers of two, then the cell of the best
+point searched again with the same number of points. On LDA the macro F1 changes by less than 0.002 inside that
+cell: the second stage only confirms the choice \gr{7}.
 
 Both kernels end up at the same place (0.749 linear, 0.748 RBF on LDA), tied with Bayes as the best on validation.
-The RBF search picks a very small $\gamma$ with a large $C$, which makes its boundaries almost straight, so it ends
-up behaving like the linear SVM. Unlike kNN and the Euclidean MDC, the SVM barely cares about the scenario (all
-within 0.003): it learns a weight for each feature, so the noise features just get small weights. Training and
-validation scores are the same, so there's no overfitting. Like Bayes with priors, it favours Low (sensitivity 0.90
-against 0.58 for Moderate).
+The RBF search picks a very small $\gamma$ with a large $C$, so its boundaries are almost straight, as in the
+linear SVM. The SVM barely cares about the scenario (all within 0.003), since it gives the noise
+features small weights, and on LDA it doesn't overfit. Almost half of the training patients are support vectors
+(48\,\%), and 96\,\% of the Moderate ones. Like Bayes with priors, it favours Low (sensitivity 0.90 against 0.59
+for Moderate).
 
 \subsection{Decision Trees, Random Forests and AdaBoost}
 A decision tree splits the data one feature at a time, on the threshold that most reduces the Gini impurity; we
@@ -228,10 +232,10 @@ subset of features; we tune the depth of the trees. It's the classifier that ove
 well: its training score goes all the way to 1 as the trees get deeper, but averaging many different trees keeps
 validation flat (Fig.~\ref{fig:depth}, right). On LDA it ties with the best (0.748), but barely beats a single tree. Its feature importances are more spread out:
 blood sugar and HbA1c almost share the top spot, because when blood sugar isn't among a split's random features, the forest
-uses HbA1c instead, which measures the same thing.
+uses HbA1c instead.
 
 AdaBoost trains decision stumps one after the other, each focusing on the patients the previous ones got wrong; we
-tune the number of rounds. Training and validation stay close even with 500 rounds, so it doesn't overfit. It
+tune the number of rounds. Training and validation stay close even with 500 rounds, so it doesn't overfit \gr{8}. It
 ends up slightly behind the other tree methods (0.743), but the gap is smaller than the spread between runs. All three tree methods hit
 the same ceiling as the other classifiers, around 0.745 macro F1.
 
@@ -244,7 +248,7 @@ the same ceiling as the other classifiers, around 0.745 macro F1.
 \section{Performance Assessment and Error Analysis}\label{sec:results}
 \subsection{Test Results}
 For each classifier we take its best scenario and hyperparameters from Table~\ref{tab:val}, train it on each of
-the 20 training splits and evaluate it on the fixed test set (Table~\ref{tab:test}, Fig.~\ref{fig:valtest}).
+the 20 training splits and evaluate it on the test set (Table~\ref{tab:test}, Fig.~\ref{fig:valtest}).
 
 \begin{table}
 \centering
@@ -261,7 +265,7 @@ On the test set all nine pipelines end up within 0.011 macro F1 of each other. R
 best (0.735), but Fisher has the same score and the linear SVM is right behind (0.733), and the gaps between most classifiers are one or two standard
 deviations, so there's no clear winner. The test scores are about 0.012 below validation for every classifier.
 That's expected, because we chose the hyperparameters and scenarios on the validation split, so those scores were
-slightly optimistic. The ranking stays almost the same, so we didn't overfit the validation split. 
+slightly optimistic. The ranking stays almost the same, so we didn't overfit validation. 
 
 The bigger difference is in the kind of mistakes they make. All the classifiers except Fisher
 and the MDC get the highest accuracy (around 0.78) by favouring Low. Fisher and the MDC don't use priors, so they
@@ -307,12 +311,12 @@ validation meeting at the same value, so more data of the same kind wouldn't hel
 
 This also answers what we could change in the earlier phases. Going back to preprocessing and feature selection
 doesn't help: all the information is already in blood glucose, and adding the other features back (scenario A)
-only adds noise for most classifiers. We also tried combining the classifiers, since they're good at different things. A majority vote of all nine
+only adds noise for most classifiers \gr{6}. We also tried combining the classifiers, since they're good at different things. A majority vote of all nine
 pipelines gets the same macro F1 as the random forest alone (0.748), and a vote of Fisher, the forest and the linear SVM
 only reaches 0.750. At least one pipeline gets 87\,\% of the patients right, against 79\,\% for the best one, but a
 vote follows the majority, and most pipelines favour Low, so it can't pick out the cases where Fisher or the MDC
 are right. What we can change is which mistakes we make, by shifting the boundaries, for example with equal
-priors, as in the screening trade-off above.
+priors (the screening trade-off above).
 
 \section{Conclusion}
 We compared eight classifiers (nine pipelines, with both SVM kernels) on four feature scenarios for predicting diabetes risk. The dataset is dominated by
@@ -342,4 +346,5 @@ and conclusions are ours. Every use is logged with its date in \texttt{AI\_USAGE
 \bibitem{sklearn} Pedregosa, F., et al.: Scikit-learn: Machine learning in Python. Journal of Machine Learning
 Research \textbf{12}, 2825--2830 (2011)
 \end{thebibliography}
+
 \end{document}
